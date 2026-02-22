@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SPACE DRIFTER</title>
+    <style>
+        :root {
+            --bg-color: #020205;
+            --accent-color: #70ffaf;
+            --secondary-color: #bd70ff;
+            --gold-color: #ffd700;
+            --text-color: #f0f0f5;
+            --panel-bg: rgba(10, 12, 18, 0.9);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            color: var(--text-color);
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            background-color: #000;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            transition: opacity 0.5s ease;
+        }
+
+        .hidden {
+            display: none !important;
+            opacity: 0;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid rgba(112, 255, 175, 0.3);
+            border-radius: 20px;
+            padding: 3rem;
+            max-width: 600px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 20px rgba(112, 255, 175, 0.1);
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            margin: 0 0 0.5rem 0;
+            font-weight: 800;
+            letter-spacing: -2px;
+            background: linear-gradient(to bottom, #fff, var(--accent-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--accent-color);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+            display: block;
+        }
+
+        p {
+            line-height: 1.8;
+            margin-bottom: 2rem;
+            color: #a0a0b0;
+            font-size: 1.1rem;
+        }
+
+        .btn {
+            background: var(--accent-color);
+            border: none;
+            color: #050508;
+            padding: 16px 40px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border-radius: 50px;
+            margin: 10px;
+            display: inline-block;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(112, 255, 175, 0.4);
+        }
+
+        /* --- HUD --- */
+        #hud {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            right: 30px;
+            pointer-events: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 50;
+        }
+
+        .stat-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .stat-card {
+            background: rgba(10, 10, 15, 0.6);
+            backdrop-filter: blur(4px);
+            padding: 12px 20px;
+            border-radius: 12px;
+            border-left: 4px solid var(--accent-color);
+            min-width: 180px;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #888;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            margin-top: 8px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent-color);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .upgrade-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 2rem 0;
+        }
+
+        .upgrade-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s;
+        }
+
+        .upgrade-item:hover:not(.maxed) {
+            background: rgba(112, 255, 175, 0.05);
+            border-color: var(--accent-color);
+        }
+
+        .upgrade-item.maxed {
+            opacity: 0.5;
+            cursor: default;
+            border-color: transparent;
+        }
+
+        .up-title { font-weight: 700; display: block; color: #fff; }
+        .up-desc { font-size: 0.8rem; color: #888; display: block; margin: 5px 0; }
+        .up-cost { font-weight: 700; color: var(--gold-color); font-size: 0.9rem; }
+
+        /* --- MOBILE --- */
+        #touch-controls {
+            position: absolute;
+            bottom: 40px;
+            left: 0;
+            width: 100%;
+            padding: 0 40px;
+            display: none;
+            justify-content: space-between;
+            z-index: 60;
+        }
+
+        .joystick {
+            width: 140px;
+            height: 140px;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .stick {
+            width: 60px;
+            height: 60px;
+            background: var(--accent-color);
+            border-radius: 50%;
+            position: absolute;
+            top: 40px;
+            left: 40px;
+            box-shadow: 0 0 20px rgba(112, 255, 175, 0.4);
+        }
+
+        @media (max-width: 768px) {
+            #touch-controls { display: flex; }
+            h1 { font-size: 2.2rem; }
+            .panel { padding: 1.5rem; }
+            .upgrade-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div class="stat-group">
+                <div class="stat-card">
+                    <span class="stat-label">STARS</span>
+                    <div class="stat-value"><span id="energy-count">0</span> / <span id="target-count">10</span></div>
+                    <div class="progress-container">
+                        <div id="energy-progress" class="progress-fill"></div>
+                    </div>
+                </div>
+                <div class="stat-card" style="border-left-color: var(--secondary-color);">
+                    <span class="stat-label">Health</span>
+                    <div class="stat-value" id="stability-val">100%</div>
+                    <div class="progress-container">
+                        <div id="stability-progress" class="progress-fill" style="background: var(--secondary-color); width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="stat-group" style="align-items: flex-end;">
+                <div class="stat-card" style="border-left: none; border-right: 4px solid var(--gold-color); text-align: right;">
+                    <span class="stat-label">Money</span>
+                    <div class="stat-value" id="matter-val" style="color: var(--gold-color);">0</div>
+                </div>
+                <div id="sector-info" style="font-size: 0.8rem; color: #555; letter-spacing: 2px; text-transform: uppercase;">Sector 01-A</div>
+            </div>
+        </div>
+
+        <!-- Start Overlay -->
+        <div id="start-overlay" class="overlay">
+            <div class="panel">
+                <h1>SPACE DRIFT</h1>
+                <span class="subtitle"></span>
+                <p>Drift, collect the stars, put it in the center, win!</p>
+                <div style="margin-bottom: 2rem; font-size: 0.9rem; color: #666;">
+                    [WASD] Thrusters &nbsp; • &nbsp; [E] Brake &nbsp; • &nbsp; [ESC] Pause Upgrade
+                </div>
+                <button class="btn" onclick="engine.init()">START</button>
+            </div>
+        </div>
+
+        <!-- Upgrade/Pause Overlay -->
+        <div id="upgrade-overlay" class="overlay hidden">
+            <div class="panel" style="max-width: 700px;">
+                <h2 style="margin: 0; font-size: 2rem;">PAUSED</h2>
+                <p>Buy some upgrades to help with your mission!</p>
+                
+                <div class="upgrade-grid">
+                    <div class="upgrade-item" onclick="engine.buyUpgrade('thrusters')">
+                        <span class="up-title">Thrusters</span>
+                        <span class="up-desc">Increases acceleration and max velocity!</span>
+                        <span class="up-cost" id="cost-thrusters">Cost: 100</span>
+                    </div>
+                    <div class="upgrade-item" onclick="engine.buyUpgrade('magnet')">
+                        <span class="up-title">Attraction</span>
+                        <span class="up-desc">Pulls stars from a greater distance!</span>
+                        <span class="up-cost" id="cost-magnet">Cost: 150</span>
+                    </div>
+                    <div class="upgrade-item" onclick="engine.buyUpgrade('hull')">
+                        <span class="up-title">Health</span>
+                        <span class="up-desc">Reduces health damage!</span>
+                        <span class="up-cost" id="cost-hull">Cost: 120</span>
+                    </div>
+                    <div class="upgrade-item" onclick="engine.buyUpgrade('inertia')">
+                        <span class="up-title">Handling</span>
+                        <span class="up-desc">Improves braking force and handling!</span>
+                        <span class="up-cost" id="cost-inertia">Cost: 80</span>
+                    </div>
+                </div>
+
+                <button class="btn" onclick="engine.resume()">Resume</button>
+            </div>
+        </div>
+
+        <!-- Touch Controls -->
+        <div id="touch-controls">
+            <div class="joystick" id="joy-container">
+                <div class="stick" id="joy-stick"></div>
+            </div>
+            <div class="btn" style="width: 100px; height: 100px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2);" id="touch-brake">BRAKE</div>
+        </div>
+    </div>
+
+    <script>
+
+        const CONST = {
+            DAMPING: 0.985,
+            GRAVITY_BEACON: 0.08,
+            MAX_PARTICLES: 200,
+            SPARK_COUNT: 12,
+            ASTEROID_COUNT: 8,
+            COLORS: {
+                core: '#70ffaf',
+                trail: 'rgba(112, 255, 175, 0.3)',
+                spark: '#ffd700',
+                beacon: '#bd70ff',
+                void: '#020205'
+            }
+        };
+
+        class ZenithEngine {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                this.canvas.width = this.width;
+                this.canvas.height = this.height;
+
+                this.state = 'MENU';
+                this.matter = 0;
+                this.level = 1;
+                this.energyCollected = 0;
+                this.targetEnergy = 10;
+                this.shake = 0;
+
+                this.keys = {};
+                this.particles = [];
+                this.entities = [];
+                this.nebulas = [];
+
+                this.upgrades = {
+                    thrusters: { level: 1, cost: 100 },
+                    magnet: { level: 1, cost: 150 },
+                    hull: { level: 1, cost: 120 },
+                    inertia: { level: 1, cost: 80 }
+                };
+
+                window.addEventListener('resize', () => this.resize());
+                window.addEventListener('keydown', e => {
+                    this.keys[e.code] = true;
+                    if (e.code === 'Escape' && this.state === 'PLAYING') this.pause();
+                });
+                window.addEventListener('keyup', e => this.keys[e.code] = false);
+
+                this.initNebula();
+                this.renderMenu();
+            }
+
+            resize() {
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                this.canvas.width = this.width;
+                this.canvas.height = this.height;
+                this.initNebula();
+            }
+
+            initNebula() {
+                this.nebulas = [];
+                for(let i = 0; i < 5; i++) {
+                    this.nebulas.push({
+                        x: Math.random() * this.width,
+                        y: Math.random() * this.height,
+                        r: 200 + Math.random() * 400,
+                        color: i % 2 === 0 ? 'rgba(40, 20, 80, 0.1)' : 'rgba(20, 60, 50, 0.1)'
+                    });
+                }
+            }
+
+            init() {
+                this.state = 'PLAYING';
+                document.getElementById('start-overlay').classList.add('hidden');
+                document.getElementById('hud').classList.remove('hidden');
+
+                this.player = new Core(this.width / 2, this.height / 2 + 200);
+                this.beacon = new Beacon(this.width / 2, this.height / 2);
+                
+                this.entities = [];
+                this.spawnSparks();
+                this.spawnAsteroids();
+
+                this.loop();
+            }
+
+            spawnSparks() {
+                for (let i = 0; i < this.targetEnergy + 2; i++) {
+                    this.entities.push(new Spark(
+                        Math.random() * this.width,
+                        Math.random() * this.height
+                    ));
+                }
+            }
+
+            spawnAsteroids() {
+                for (let i = 0; i < CONST.ASTEROID_COUNT; i++) {
+                    this.entities.push(new Asteroid(
+                        Math.random() * this.width,
+                        Math.random() * this.height
+                    ));
+                }
+            }
+
+            pause() {
+                this.state = 'PAUSED';
+                document.getElementById('upgrade-overlay').classList.remove('hidden');
+                this.updateUpgradeUI();
+            }
+
+            resume() {
+                this.state = 'PLAYING';
+                document.getElementById('upgrade-overlay').classList.add('hidden');
+            }
+
+            updateUpgradeUI() {
+                document.getElementById('matter-val').innerText = Math.floor(this.matter);
+                for (let key in this.upgrades) {
+                    const up = this.upgrades[key];
+                    const el = document.getElementById(`cost-${key}`);
+                    el.innerText = `Level ${up.level} • Cost: ${up.cost}`;
+                }
+            }
+
+            buyUpgrade(type) {
+                const up = this.upgrades[type];
+                if (this.matter >= up.cost) {
+                    this.matter -= up.cost;
+                    up.level++;
+                    up.cost = Math.floor(up.cost * 1.6);
+                    this.updateUpgradeUI();
+                    this.createEffect(this.width / 2, this.height / 2, CONST.COLORS.core, 30);
+                }
+            }
+
+            createEffect(x, y, color, count = 10) {
+                for (let i = 0; i < count; i++) {
+                    this.particles.push(new Particle(x, y, color));
+                }
+            }
+
+            update() {
+                if (this.state !== 'PLAYING') return;
+
+                if (this.shake > 0) this.shake *= 0.9;
+
+                this.player.update(this.keys, this.upgrades, this);
+                this.beacon.update(this);
+
+                for (let i = this.entities.length - 1; i >= 0; i--) {
+                    const ent = this.entities[i];
+                    ent.update(this);
+                    const dist = Math.hypot(this.player.x - ent.x, this.player.y - ent.y);
+                    if (ent instanceof Spark) {
+
+                        const pullRange = 100 + (this.upgrades.magnet.level * 30);
+                        if (dist < pullRange) {
+                            const angle = Math.atan2(this.player.y - ent.y, this.player.x - ent.x);
+                            const force = (pullRange - dist) / pullRange;
+                            ent.vx += Math.cos(angle) * force * 0.5;
+                            ent.vy += Math.sin(angle) * force * 0.5;
+                        }
+
+                        if (dist < this.player.radius + ent.radius) {
+                            if (this.player.cargo < 5) {
+                                this.player.cargo++;
+                                this.entities.splice(i, 1);
+                                this.createEffect(ent.x, ent.y, CONST.COLORS.spark, 5);
+                            }
+                        }
+                    } else if (ent instanceof Asteroid) {
+                        if (dist < this.player.radius + ent.radius) {
+                            const angle = Math.atan2(this.player.y - ent.y, this.player.x - ent.x);
+                            this.player.vx += Math.cos(angle) * 5;
+                            this.player.vy += Math.sin(angle) * 5;
+                            
+                            const damage = 15 / this.upgrades.hull.level;
+                            this.player.stability -= damage;
+                            this.shake = 15;
+                            this.createEffect(this.player.x, this.player.y, '#fff', 10);
+                        }
+                    }
+                }
+
+                // Check Cargo Deposit at Beacon
+                const beaconDist = Math.hypot(this.player.x - this.beacon.x, this.player.y - this.beacon.y);
+                if (beaconDist < this.beacon.radius + 20 && this.player.cargo > 0) {
+                    this.energyCollected += this.player.cargo;
+                    this.matter += this.player.cargo * 50;
+                    this.player.cargo = 0;
+                    this.createEffect(this.beacon.x, this.beacon.y, CONST.COLORS.beacon, 20);
+                }
+
+                // Particle cleanup
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    if (this.particles[i].update()) this.particles.splice(i, 1);
+                }
+
+                // Progression
+                if (this.energyCollected >= this.targetEnergy) {
+                    this.level++;
+                    this.targetEnergy += 5;
+                    this.energyCollected = 0;
+                    this.matter += 200;
+                    this.spawnSparks();
+                    this.spawnAsteroids();
+                    document.getElementById('sector-info').innerText = `Sector ${this.level < 10 ? '0'+this.level : this.level}-G`;
+                }
+
+                this.updateHUD();
+
+                if (this.player.stability <= 0) this.gameOver();
+            }
+
+            updateHUD() {
+                document.getElementById('energy-count').innerText = this.energyCollected;
+                document.getElementById('target-count').innerText = this.targetEnergy;
+                document.getElementById('energy-progress').style.width = (this.energyCollected / this.targetEnergy * 100) + '%';
+                
+                document.getElementById('stability-val').innerText = Math.ceil(this.player.stability) + '%';
+                document.getElementById('stability-progress').style.width = this.player.stability + '%';
+                
+                document.getElementById('matter-val').innerText = Math.floor(this.matter);
+            }
+
+            gameOver() {
+                this.state = 'GAMEOVER';
+                alert("You failed");
+                location.reload();
+            }
+
+            draw() {
+                const ctx = this.ctx;
+                ctx.fillStyle = CONST.COLORS.void;
+                ctx.fillRect(0, 0, this.width, this.height);
+
+                ctx.save();
+                if (this.shake > 0.5) {
+                    ctx.translate((Math.random()-0.5)*this.shake, (Math.random()-0.5)*this.shake);
+                }
+
+                this.nebulas.forEach(n => {
+                    const grad = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r);
+                    grad.addColorStop(0, n.color);
+                    grad.addColorStop(1, 'transparent');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(n.x - n.r, n.y - n.r, n.r * 2, n.r * 2);
+                });
+
+                this.beacon.draw(ctx);
+                this.entities.forEach(e => e.draw(ctx));
+                this.particles.forEach(p => p.draw(ctx));
+                this.player.draw(ctx);
+
+                ctx.restore();
+            }
+
+            renderMenu() {
+                const loop = () => {
+                    if (this.state === 'MENU') {
+                        this.ctx.fillStyle = '#010103';
+                        this.ctx.fillRect(0, 0, this.width, this.height);
+                        requestAnimationFrame(loop);
+                    }
+                };
+                loop();
+            }
+
+            loop() {
+                this.update();
+                this.draw();
+                requestAnimationFrame(() => this.loop());
+            }
+        }
+
+        class Core {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = 0;
+                this.vy = 0;
+                this.radius = 12;
+                this.angle = 0;
+                this.cargo = 0;
+                this.stability = 100;
+                this.trail = [];
+            }
+
+            update(keys, up, game) {
+                const accel = 0.2 + (up.thrusters.level * 0.08);
+                const brake = 0.9 + (up.inertia.level * 0.015);
+
+                if (keys['KeyW'] || keys['ArrowUp']) {
+                    this.vy -= accel;
+                    this.angle = -Math.PI/2;
+                    game.createEffect(this.x, this.y + 10, 'rgba(112, 255, 175, 0.5)', 1);
+                }
+                if (keys['KeyS'] || keys['ArrowDown']) {
+                    this.vy += accel;
+                    this.angle = Math.PI/2;
+                    game.createEffect(this.x, this.y - 10, 'rgba(112, 255, 175, 0.5)', 1);
+                }
+                if (keys['KeyA'] || keys['ArrowLeft']) {
+                    this.vx -= accel;
+                    this.angle = Math.PI;
+                    game.createEffect(this.x + 10, this.y, 'rgba(112, 255, 175, 0.5)', 1);
+                }
+                if (keys['KeyD'] || keys['ArrowRight']) {
+                    this.vx += accel;
+                    this.angle = 0;
+                    game.createEffect(this.x - 10, this.y, 'rgba(112, 255, 175, 0.5)', 1);
+                }
+
+                if (keys['KeyE']) {
+                    this.vx *= brake;
+                    this.vy *= brake;
+                }
+
+                this.vx *= CONST.DAMPING;
+                this.vy *= CONST.DAMPING;
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Screen Wrap
+                if (this.x < 0) this.x = game.width;
+                if (this.x > game.width) this.x = 0;
+                if (this.y < 0) this.y = game.height;
+                if (this.y > game.height) this.y = 0;
+
+                // Trail
+                this.trail.push({x: this.x, y: this.y});
+                if (this.trail.length > 20) this.trail.shift();
+
+                // Slow auto-repair
+                if (this.stability < 100) this.stability += 0.01;
+            }
+
+            draw(ctx) {
+                // Trail
+                ctx.beginPath();
+                ctx.strokeStyle = CONST.COLORS.trail;
+                ctx.lineWidth = 2;
+                this.trail.forEach((p, i) => {
+                    ctx.globalAlpha = i / this.trail.length;
+                    if (i === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                });
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+
+                // Body
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                // Cargo indicators
+                for (let i = 0; i < this.cargo; i++) {
+                    ctx.fillStyle = CONST.COLORS.spark;
+                    const rot = (Date.now() / 500) + (i * Math.PI * 2 / 5);
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(rot) * 22, Math.sin(rot) * 22, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Core Hub
+                const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, this.radius);
+                grad.addColorStop(0, '#fff');
+                grad.addColorStop(1, CONST.COLORS.core);
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Outer ring
+                ctx.strokeStyle = CONST.COLORS.core;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius + 4, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        class Beacon {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 40;
+                this.pulse = 0;
+            }
+
+            update() {
+                this.pulse += 0.05;
+            }
+
+            draw(ctx) {
+                const s = this.radius + Math.sin(this.pulse) * 5;
+                
+                // Glow
+                const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, s * 3);
+                grad.addColorStop(0, 'rgba(189, 112, 255, 0.2)');
+                grad.addColorStop(1, 'transparent');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, s * 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Core
+                ctx.fillStyle = CONST.COLORS.beacon;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y - s);
+                ctx.lineTo(this.x + s, this.y);
+                ctx.lineTo(this.x, this.y + s);
+                ctx.lineTo(this.x - s, this.y);
+                ctx.closePath();
+                ctx.fill();
+
+                // Rings
+                ctx.strokeStyle = CONST.COLORS.beacon;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, s + 10, this.pulse % (Math.PI*2), (this.pulse % (Math.PI*2)) + Math.PI);
+                ctx.stroke();
+            }
+        }
+
+        class Spark {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.radius = 4;
+                this.t = Math.random() * 100;
+            }
+
+            update(game) {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vx *= 0.99;
+                this.vy *= 0.99;
+                this.t += 0.1;
+
+                if (this.x < 0) this.x = game.width;
+                if (this.x > game.width) this.x = 0;
+                if (this.y < 0) this.y = game.height;
+                if (this.y > game.height) this.y = 0;
+            }
+
+            draw(ctx) {
+                const s = this.radius + Math.sin(this.t) * 2;
+                ctx.fillStyle = CONST.COLORS.spark;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, s, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.globalAlpha = 0.3;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, s * 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class Asteroid {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 1;
+                this.vy = (Math.random() - 0.5) * 1;
+                this.radius = 20 + Math.random() * 30;
+                this.rotation = 0;
+                this.rotSpeed = (Math.random() - 0.5) * 0.02;
+                
+                // Procedural shape
+                this.points = [];
+                const steps = 8;
+                for(let i=0; i<steps; i++) {
+                    const r = this.radius * (0.8 + Math.random() * 0.4);
+                    const ang = (i/steps) * Math.PI * 2;
+                    this.points.push({x: Math.cos(ang)*r, y: Math.sin(ang)*r});
+                }
+            }
+
+            update(game) {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.rotation += this.rotSpeed;
+
+                if (this.x < -100) this.x = game.width + 100;
+                if (this.x > game.width + 100) this.x = -100;
+                if (this.y < -100) this.y = game.height + 100;
+                if (this.y > game.height + 100) this.y = -100;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+
+                ctx.beginPath();
+                ctx.fillStyle = '#1a1a25';
+                ctx.strokeStyle = '#333344';
+                ctx.lineWidth = 2;
+                this.points.forEach((p, i) => {
+                    if (i === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                });
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Craters
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.beginPath();
+                ctx.arc(5, 5, this.radius/3, 0, Math.PI*2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                const ang = Math.random() * Math.PI * 2;
+                const mag = Math.random() * 3;
+                this.vx = Math.cos(ang) * mag;
+                this.vy = Math.sin(ang) * mag;
+                this.life = 1.0;
+                this.decay = 0.02 + Math.random() * 0.02;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+                return this.life <= 0;
+            }
+
+            draw(ctx) {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // --- START ENGINE ---
+        const engine = new ZenithEngine();
+
+        // --- MOBILE JOYSTICK LOGIC ---
+        const joyStick = document.getElementById('joy-stick');
+        const joyContainer = document.getElementById('joy-container');
+        let joyActive = false;
+
+        joyContainer.addEventListener('touchstart', e => { joyActive = true; handleJoy(e); });
+        window.addEventListener('touchmove', e => { if(joyActive) handleJoy(e); });
+        window.addEventListener('touchend', () => {
+            joyActive = false;
+            joyStick.style.left = '40px';
+            joyStick.style.top = '40px';
+            engine.keys['KeyW'] = engine.keys['KeyS'] = engine.keys['KeyA'] = engine.keys['KeyD'] = false;
+        });
+
+        function handleJoy(e) {
+            const t = e.touches[0];
+            const rect = joyContainer.getBoundingClientRect();
+            const cx = rect.left + 70;
+            const cy = rect.top + 70;
+            const dx = t.clientX - cx;
+            const dy = t.clientY - cy;
+            const dist = Math.min(50, Math.hypot(dx, dy));
+            const ang = Math.atan2(dy, dx);
+            
+            joyStick.style.left = (40 + Math.cos(ang) * dist) + 'px';
+            joyStick.style.top = (40 + Math.sin(ang) * dist) + 'px';
+
+            engine.keys['KeyW'] = dy < -15;
+            engine.keys['KeyS'] = dy > 15;
+            engine.keys['KeyA'] = dx < -15;
+            engine.keys['KeyD'] = dx > 15;
+        }
+
+        document.getElementById('touch-brake').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            engine.keys['Space'] = true;
+        });
+        document.getElementById('touch-brake').addEventListener('touchend', () => {
+            engine.keys['Space'] = false;
+        });
+
+    </script>
+</body>
+</html>
